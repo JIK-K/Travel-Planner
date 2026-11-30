@@ -7,7 +7,7 @@ import type {
   Place,
   Trip,
 } from "./types";
-import { MEMBER_COLORS, uid } from "./util";
+import { MEMBER_COLORS, tripId } from "./util";
 
 export const CATEGORIES: { id: ExpenseCategory; label: string; emoji: string }[] =
   [
@@ -23,10 +23,10 @@ export function categoryMeta(id: ExpenseCategory) {
   return CATEGORIES.find((c) => c.id === id) ?? CATEGORIES[CATEGORIES.length - 1];
 }
 
-export function newTrip(title = "새 여행"): Trip {
+export function newTrip(title = "새 여행", id = tripId()): Trip {
   const now = Date.now();
   return {
-    id: uid(),
+    id,
     title,
     createdAt: now,
     updatedAt: now,
@@ -41,67 +41,6 @@ export function newTrip(title = "새 여행"): Trip {
     driverId: null,
     itinerary: [],
     expenses: [],
-    stamps: {},
-  };
-}
-
-/** 멤버 본인의 입력(날짜·투표)이 바뀌었다고 표시 */
-export function stampMember(trip: Trip, memberId: string): Trip {
-  return { ...trip, stamps: { ...trip.stamps, [memberId]: Date.now() } };
-}
-
-/**
- * 같은 여행의 두 버전을 합친다.
- * - 멤버·장소 후보: 양쪽 합집합
- * - 각 멤버의 가능 날짜·투표: 그 멤버가 더 최근에 입력한 쪽
- * - 그 외(확정 날짜·일정·지출 등): 전체적으로 더 최근에 수정된 쪽
- */
-export function mergeTrips(local: Trip, incoming: Trip): Trip {
-  const base = incoming.updatedAt >= local.updatedAt ? incoming : local;
-  const other = base === incoming ? local : incoming;
-
-  const members = [
-    ...base.members,
-    ...other.members.filter((m) => !base.members.some((b) => b.id === m.id)),
-  ];
-  const placeIds = [
-    ...base.places.map((p) => p.id),
-    ...other.places.filter((p) => !base.places.some((b) => b.id === p.id)).map((p) => p.id),
-  ];
-
-  const availability: Record<string, string[]> = {};
-  const stamps: Record<string, number> = {};
-  const winner = new Map<string, Trip>();
-  for (const m of members) {
-    const ls = local.stamps[m.id] ?? 0;
-    const is = incoming.stamps[m.id] ?? 0;
-    const src = is > ls ? incoming : ls > is ? local : base;
-    winner.set(m.id, src);
-    stamps[m.id] = Math.max(ls, is);
-    const dates = src.availability[m.id] ?? (src === local ? incoming : local).availability[m.id];
-    if (dates) availability[m.id] = dates;
-  }
-
-  const places = placeIds.map((id) => {
-    const place = (base.places.find((p) => p.id === id) ?? other.places.find((p) => p.id === id))!;
-    const votes = members
-      .filter((m) => {
-        const src = winner.get(m.id)!;
-        const p = src.places.find((x) => x.id === id) ??
-          (src === local ? incoming : local).places.find((x) => x.id === id);
-        return p?.votes.includes(m.id) ?? false;
-      })
-      .map((m) => m.id);
-    return { ...place, votes };
-  });
-
-  return {
-    ...base,
-    members,
-    availability,
-    places,
-    stamps,
-    updatedAt: Math.max(local.updatedAt, incoming.updatedAt),
   };
 }
 
@@ -109,13 +48,10 @@ export function mergeTrips(local: Trip, incoming: Trip): Trip {
 export function removeMember(trip: Trip, memberId: string): Trip {
   const availability = { ...trip.availability };
   delete availability[memberId];
-  const stamps = { ...trip.stamps };
-  delete stamps[memberId];
   return {
     ...trip,
     members: trip.members.filter((m) => m.id !== memberId),
     availability,
-    stamps,
     places: trip.places.map((p) => ({
       ...p,
       votes: p.votes.filter((v) => v !== memberId),
@@ -172,8 +108,10 @@ export function normalizeTrip(raw: unknown): Trip | null {
 
   const availability: Record<string, string[]> = {};
   if (isObj(raw.availability)) {
-    for (const [id, dates] of Object.entries(raw.availability)) {
-      if (!memberIds.has(id)) continue;
+    // 멤버 순서대로 담아서 어느 기기에서 읽어도 같은 모양이 되게
+    for (const { id } of members) {
+      const dates = raw.availability[id];
+      if (dates === undefined) continue;
       availability[id] = [...new Set(idList(dates).filter(isISODate))]
         .sort()
         .slice(0, 1000);
@@ -250,12 +188,5 @@ export function normalizeTrip(raw: unknown): Trip | null {
         : null,
     itinerary,
     expenses,
-    stamps: Object.fromEntries(
-      isObj(raw.stamps)
-        ? Object.entries(raw.stamps).filter(
-            ([id, v]) => memberIds.has(id) && typeof v === "number" && Number.isFinite(v)
-          )
-        : []
-    ) as Record<string, number>,
   };
 }

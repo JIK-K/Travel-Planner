@@ -21,7 +21,6 @@ import {
   Textarea,
 } from "../components/ui";
 import { useStore } from "../lib/store";
-import { stampMember } from "../lib/trip";
 import type { TabId } from "../lib/types";
 import { cn, toast, uid } from "../lib/util";
 
@@ -39,16 +38,13 @@ export function PlacesView({ onNavigate }: { onNavigate: (t: TabId) => void }) {
       toast("링크는 http:// 또는 https:// 로 시작해야 해요");
       return;
     }
-    updateTrip((t) => {
-      const next = {
-        ...t,
-        places: [
-          ...t.places,
-          { id: uid(), name: trimmed.slice(0, 60), link: url, memo: memo.trim(), votes: me ? [me.id] : [] },
-        ],
-      };
-      return me ? stampMember(next, me.id) : next;
-    });
+    updateTrip((t) => ({
+      ...t,
+      places: [
+        ...t.places,
+        { id: uid(), name: trimmed.slice(0, 60), link: url, memo: memo.trim(), votes: me ? [me.id] : [] },
+      ],
+    }));
     setName("");
     setLink("");
     setMemo("");
@@ -59,24 +55,19 @@ export function PlacesView({ onNavigate }: { onNavigate: (t: TabId) => void }) {
       toast("위에서 '나'를 먼저 골라 주세요");
       return;
     }
-    updateTrip((t) =>
-      stampMember(
-        {
-          ...t,
-          places: t.places.map((p) =>
-            p.id !== placeId
-              ? p
-              : {
-                  ...p,
-                  votes: p.votes.includes(me.id)
-                    ? p.votes.filter((v) => v !== me.id)
-                    : [...p.votes, me.id],
-                }
-          ),
-        },
-        me.id
-      )
-    );
+    updateTrip((t) => ({
+      ...t,
+      places: t.places.map((p) =>
+        p.id !== placeId
+          ? p
+          : {
+              ...p,
+              votes: p.votes.includes(me.id)
+                ? p.votes.filter((v) => v !== me.id)
+                : [...p.votes, me.id],
+            }
+      ),
+    }));
   };
 
   const remove = (placeId: string, placeName: string) => {

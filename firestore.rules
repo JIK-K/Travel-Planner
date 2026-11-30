@@ -1,0 +1,41 @@
+rules_version = '2';
+
+// 여행N빵 Firestore 보안 규칙
+// - 로그인 없이 "링크(여행 ID)를 아는 사람"만 읽고 쓸 수 있다. 여행 ID는 추측할 수 없게 길다.
+// - 여행 목록 조회(list)와 삭제는 막는다. 남의 여행을 훑어보거나 지울 수 없다.
+// - 문서 모양과 크기를 검사해 엉뚱한 데이터나 과도한 쓰기를 막는다.
+//   (항목 내부 값은 앱이 읽을 때 다시 검증한다)
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isValidTrip(d) {
+      return d.keys().hasOnly([
+          'v', 'title', 'createdAt', 'updatedAt', 'accommodation', 'transport', 'driverId',
+          'startDate', 'endDate', 'confirmedPlaceId',
+          'members', 'availability', 'places', 'itinerary', 'expenses'
+        ])
+        && d.title is string && d.title.size() <= 40
+        && d.accommodation is string && d.accommodation.size() <= 200
+        && d.transport in ['public', 'car']
+        && (d.driverId == null || d.driverId is string)
+        && (d.startDate == null || d.startDate is string)
+        && (d.endDate == null || d.endDate is string)
+        && (d.confirmedPlaceId == null || d.confirmedPlaceId is string)
+        && d.createdAt is number && d.updatedAt is number
+        && d.members is map && d.members.size() <= 50
+        && d.availability is map && d.availability.size() <= 50
+        && d.places is map && d.places.size() <= 200
+        && d.itinerary is map && d.itinerary.size() <= 1000
+        && d.expenses is map && d.expenses.size() <= 2000;
+    }
+
+    match /trips/{tripId} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if tripId.matches('^[A-Za-z0-9-]{16,64}$')
+        && isValidTrip(request.resource.data);
+      allow update: if isValidTrip(request.resource.data);
+      allow delete: if false;
+    }
+  }
+}

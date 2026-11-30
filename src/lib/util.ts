@@ -9,6 +9,14 @@ export function uid(): string {
   return a[0].toString(36) + a[1].toString(36).slice(0, 3);
 }
 
+/** 여행 문서 ID. 링크를 아는 사람만 열 수 있도록 추측 불가능하게 길게 (약 119비트). */
+export function tripId(): string {
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+  const bytes = new Uint8Array(20);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => chars[b % chars.length]).join("");
+}
+
 export function won(n: number): string {
   return `${n.toLocaleString("ko-KR")}원`;
 }

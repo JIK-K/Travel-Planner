@@ -33,7 +33,6 @@ import {
   todayISO,
 } from "../lib/date";
 import { useStore } from "../lib/store";
-import { stampMember } from "../lib/trip";
 import type { ItineraryItem, Member, TabId } from "../lib/types";
 import { cn, tint } from "../lib/util";
 
@@ -115,10 +114,7 @@ export function CalendarView({ onNavigate }: { onNavigate: (t: TabId) => void })
         if (add) set.add(date);
         else set.delete(date);
       }
-      return stampMember(
-        { ...t, availability: { ...t.availability, [me.id]: [...set].sort() } },
-        me.id
-      );
+      return { ...t, availability: { ...t.availability, [me.id]: [...set].sort() } };
     });
   };
 

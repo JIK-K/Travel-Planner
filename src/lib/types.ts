@@ -61,11 +61,6 @@ export type Trip = {
   driverId: string | null;
   itinerary: ItineraryItem[];
   expenses: Expense[];
-  /**
-   * 멤버 id → 그 멤버가 자기 날짜·투표를 마지막으로 바꾼 시각.
-   * 친구들이 각자 보낸 링크를 합칠 때 사람별로 최신 입력을 고르는 데 쓴다.
-   */
-  stamps: Record<string, number>;
 };
 
 export type TabId =

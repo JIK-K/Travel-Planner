@@ -238,7 +238,7 @@ export function OverviewView({ onNavigate }: { onNavigate: (t: TabId) => void })
           onClick={() => {
             if (
               confirm(
-                `'${trip.title}'을(를) 이 기기의 목록에서 지울까요?\n이미 보낸 링크는 계속 열 수 있어요.`
+                `'${trip.title}'을(를) 이 기기의 목록에서 지울까요?\n링크를 가진 사람은 계속 열고 수정할 수 있어요.`
               )
             )
               forgetTrip(trip.id);

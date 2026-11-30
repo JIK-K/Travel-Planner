@@ -70,6 +70,7 @@ export function Shell({
         {/* 모바일 상단바 */}
         <header className="md:hidden sticky top-0 z-30 flex items-center gap-[8px] h-[56px] px-[12px] border-b border-line bg-surface/90 backdrop-blur-md">
           <TripSwitcher compact onCreated={() => onTab("overview")} />
+          <SyncBadge dotOnly />
           <ShareButton compact />
         </header>
 
@@ -185,14 +186,32 @@ function TripSwitcher({ compact, onCreated }: { compact?: boolean; onCreated: ()
   );
 }
 
-/** 이 길이를 넘으면 일부 메신저에서 링크가 잘릴 수 있다 */
-const LONG_URL = 8000;
+function SyncBadge({ dotOnly }: { dotOnly?: boolean }) {
+  const { sync } = useStore();
+  const label = { saved: "저장됨", saving: "저장 중…", offline: "오프라인 · 연결되면 저장" }[sync];
+  return (
+    <span
+      className="inline-flex items-center gap-[6px] text-[12px] text-faint whitespace-nowrap"
+      title={label}
+      role="status"
+      aria-label={label}
+    >
+      <span
+        className={cn(
+          "w-[7px] h-[7px] rounded-full",
+          sync === "saved" ? "bg-positive" : sync === "saving" ? "bg-accent animate-pulse" : "bg-negative"
+        )}
+      />
+      {!dotOnly && label}
+    </span>
+  );
+}
 
 function ShareButton({ compact }: { compact?: boolean }) {
-  const { trip, flushUrl, urlLength } = useStore();
+  const { trip, shareUrl } = useStore();
 
   const share = async () => {
-    const url = await flushUrl();
+    const url = shareUrl();
     const touch = window.matchMedia("(pointer: coarse)").matches;
     if (touch && navigator.share) {
       try {
@@ -216,20 +235,17 @@ function ShareButton({ compact }: { compact?: boolean }) {
   }
   return (
     <div className="rounded-[14px] bg-accent-soft p-[14px]">
-      <p className="text-[13px] font-bold text-accent">이 주소가 곧 여행이에요</p>
+      <div className="flex items-center justify-between gap-[8px]">
+        <p className="text-[13px] font-bold text-accent">같이 편집하기</p>
+        <SyncBadge />
+      </div>
       <p className="mt-[2px] mb-[10px] text-[12px] text-muted leading-[1.5]">
-        모든 내용이 링크에 저장돼요. 친구가 날짜·투표를 입력하고 링크를 다시 보내 주면, 열기만 해도
-        합쳐져요.
+        링크를 단톡방에 올리면 모두가 함께 수정하고, 바뀐 내용이 실시간으로 보여요.
       </p>
       <Button variant="primary" size="sm" className="w-full" onClick={share}>
         <IconShare className="w-[16px] h-[16px]" />
         링크 복사
       </Button>
-      {urlLength > LONG_URL && (
-        <p className="mt-[8px] text-[11px] text-negative leading-[1.5]">
-          링크가 길어요({urlLength.toLocaleString()}자). 일부 메신저에서 잘릴 수 있어요.
-        </p>
-      )}
     </div>
   );
 }
